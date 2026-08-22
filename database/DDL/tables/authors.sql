@@ -1,0 +1,6 @@
+CREATE TABLE authors (
+    id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(200) NOT NULL,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_authors_name (name)
+) ENGINE=InnoDB;
