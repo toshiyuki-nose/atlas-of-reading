@@ -160,10 +160,7 @@ def create_note(payload: NoteCreate, db: Session = Depends(get_db)):
                 },
             )
 
-        # 6. ここまで成功したら確定する
-        db.commit()
-
-        # 7. 作成したメモ本体を取得する
+        # 6. 作成したメモ本体を取得する
         note_row = db.execute(
             text(
                 """
@@ -191,7 +188,7 @@ def create_note(payload: NoteCreate, db: Session = Depends(get_db)):
             },
         ).mappings().first()
 
-        # 8. 紐づけたテーマ一覧を取得する
+        # 7. 紐づけたテーマ一覧を取得する
         theme_rows = db.execute(
             text(
                 """
@@ -215,6 +212,7 @@ def create_note(payload: NoteCreate, db: Session = Depends(get_db)):
         response = dict(note_row)
         response["themes"] = [dict(row) for row in theme_rows]
 
+        db.commit()
         return response
 
     except HTTPException:

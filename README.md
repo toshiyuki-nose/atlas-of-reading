@@ -74,14 +74,14 @@ Users can currently:
 
 The APIs have been tested through the FastAPI Swagger UI.
 
-### Next Phase
+### Frontend v0.1
 
-The next major phase is **Frontend v0.1**, using:
+The local MVP uses:
 
 * React
 * Vite
 
-The goal is to turn the existing backend functionality into an interactive browser-based application.
+Register books and themes, write notes with multiple themes, and revisit them by theme. See [local setup and isolated tests](docs/development.md), [design](docs/design.md), [plan](docs/plan.md), and [agent guidelines](AGENTS.md).
 
 ---
 
@@ -91,7 +91,7 @@ The goal is to turn the existing backend functionality into an interactive brows
 ┌──────────────────────────┐
 │ Frontend                 │
 │ React + Vite             │
-│ (Next Phase)             │
+│ (Local MVP)              │
 └────────────┬─────────────┘
              │
              │ HTTP / JSON
@@ -115,7 +115,7 @@ The goal is to turn the existing backend functionality into an interactive brows
 
 | Layer          | Technology                 |
 | -------------- | -------------------------- |
-| Frontend       | React + Vite *(planned)*   |
+| Frontend       | React + Vite               |
 | Backend        | FastAPI                    |
 | Database       | MySQL                      |
 | DB Access      | SQLAlchemy                 |
@@ -325,6 +325,9 @@ atlas-of-reading/
 │       ├── user/
 │       └── atlas_of_reading.sql
 │
+├── frontend/           # React + Vite
+├── docs/
+├── AGENTS.md
 ├── .gitignore
 └── README.md
 ```
@@ -419,18 +422,19 @@ Remaining cleanup:
 * [ ] Include theme information in `GET /notes`
 * [ ] Standardize API error responses
 * [ ] Add response models where appropriate
-* [ ] Add automated API tests
+* [x] Add isolated router tests
+* [ ] Add automated HTTP tests
 
 ### Frontend v0.1
 
-* [ ] Initialize React + Vite
-* [ ] Configure FastAPI CORS
-* [ ] Create application layout and navigation
-* [ ] Themes list
-* [ ] Theme detail
-* [ ] Books list
-* [ ] Note creation form
-* [ ] Connect frontend to FastAPI
+* [x] Initialize React + Vite
+* [x] Configure the Vite development proxy
+* [x] Create application layout and navigation
+* [x] Themes list
+* [x] Theme detail
+* [x] Books list
+* [x] Note creation form
+* [x] Connect frontend to FastAPI
 
 ### Future
 

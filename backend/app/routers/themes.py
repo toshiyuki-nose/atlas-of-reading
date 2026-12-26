@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.deps import get_db
@@ -61,7 +62,6 @@ def create_theme(payload: ThemeCreate, db: Session = Depends(get_db)):
             },
         )
 
-        db.commit()
         theme_id = result.lastrowid
 
         row = db.execute(
@@ -82,11 +82,16 @@ def create_theme(payload: ThemeCreate, db: Session = Depends(get_db)):
             {"theme_id": theme_id, "user_id": DEFAULT_USER_ID},
         ).mappings().first()
 
-        return dict(row)
+        response = dict(row)
+        db.commit()
+        return response
 
-    except Exception as e:
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=409, detail="Data conflict.") from exc
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Database error.") from exc
     
 @router.get("/{theme_id}/notes")
 def list_notes_by_theme(

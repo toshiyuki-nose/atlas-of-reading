@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState } from 'react'
+import './desk.css'
+
+async function request(path, data, signal) {
+  const response = await fetch('/api/' + path, {
+    signal,
+    ...data && {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    },
+  })
+  if (!response.ok) {
+    const error = new Error('API error')
+    error.status = response.status
+    throw error
+  }
+  return response.json()
+}
+
+function useList(path, revision) {
+  const [result, setResult] = useState({})
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    request(path, null, signal).then(({ items }) => {
+      if (!Array.isArray(items)) throw new Error('Invalid response')
+      if (!signal.aborted) setResult({ path, revision, items })
+    }).catch(() => {
+      if (!signal.aborted) setResult({ path, revision, failed: true })
+    })
+    return () => controller.abort()
+  }, [path, revision])
+  return result.path === path && result.revision === revision ? result : {}
+}
+
+const labels = { notes: 'メモ', books: '書籍', themes: 'テーマ' }
+
+function Editor({ kind, books, themes, selected, onClose, onSaved }) {
+  const dialog = useRef(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const element = dialog.current
+    element.showModal()
+    return () => element.close()
+  }, [])
+
+  async function submit(event) {
+    event.preventDefault()
+    if (saving) return
+    const form = new FormData(event.currentTarget)
+    const data = Object.fromEntries([...form].map(([key, value]) => [key, value.trim() || null]))
+    if (kind === 'notes') {
+      data.book_id = Number(data.book_id) || null
+      data.theme_ids = form.getAll('theme_ids').map(Number)
+    }
+    const required = { books: 'title', themes: 'name', notes: 'content' }
+    if (!data[required[kind]]) return setError('必須項目に空白以外の文字を入力してください。')
+    setSaving(true)
+    try {
+      await request(kind, data)
+      onSaved(kind)
+    } catch (e) {
+      setSaving(false)
+      setError({
+        409: 'データが競合しました。同じ名前が登録されていないか確認してください。',
+        422: '入力内容を確認してください。',
+        404: '指定した書籍またはテーマが見つかりません。',
+      }[e.status] || '保存結果を確認できません。再登録の前に一覧を確認してください。')
+    }
+  }
+
+  return <dialog ref={dialog} aria-labelledby="editor-title" onCancel={e => saving ? e.preventDefault() : onClose()}>
+    <form onSubmit={submit}>
+      <h2 id="editor-title">{labels[kind]}を追加</h2>
+      {kind === 'books' && <label>書名（必須）<input name="title" maxLength={300} required /></label>}
+      {kind === 'themes' && <>
+        <label>テーマ名（必須）<input name="name" maxLength={200} required /></label>
+        <label>説明<textarea name="description" rows={3} maxLength={16000} /></label>
+      </>}
+      {kind === 'notes' && <>
+        <label>書籍<select name="book_id">
+          <option value="">指定なし</option>
+          {books.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}
+        </select></label>
+        <div className="pair">
+          <label>見出し<input name="title" maxLength={200} /></label>
+          <label>ページ・章<input name="location" maxLength={100} /></label>
+        </div>
+        <label>本文（必須）<textarea name="content" rows={5} maxLength={16000} required /></label>
+        <fieldset><legend>テーマ（複数選択可）</legend>
+          {themes.length === 0 && '登録済みのテーマはありません。'}
+          {themes.map(t => <label key={t.id}><input type="checkbox" name="theme_ids" value={t.id}
+            defaultChecked={selected === t.id} /> {t.name}</label>)}
+        </fieldset>
+      </>}
+      {error && <p role="alert">{error}</p>}
+      <footer>
+        <button type="button" disabled={saving} onClick={onClose}>キャンセル</button>
+        <button className="primary" disabled={saving}>{saving ? '保存中…' : '保存する'}</button>
+      </footer>
+    </form>
+  </dialog>
+}
+
+export default function ReadingDesk() {
+  const [selected, select] = useState(null)
+  const [editor, edit] = useState(null)
+  const [revision, refresh] = useState(0)
+  const [message, notify] = useState('')
+  const themes = useList('themes', revision)
+  const books = useList('books', revision)
+  const notes = useList(selected ? 'themes/' + selected + '/notes' : 'notes', revision)
+  const theme = themes.items?.find(t => t.id === selected)
+  const failed = themes.failed || books.failed || notes.failed
+
+  function saved(kind) {
+    edit(null)
+    if (kind === 'notes') select(null)
+    notify(labels[kind] + 'を保存しました。')
+    refresh(v => v + 1)
+  }
+
+  return <main>
+    <header>
+      <div><h1>Atlas of Reading</h1><p>Reading as a way to map the world.</p></div>
+      <button className="primary" disabled={!books.items || !themes.items} onClick={() => edit('notes')}>＋ メモを書く</button>
+    </header>
+    <div role="status">{message}</div>
+    {failed && <p role="alert">一部の一覧を取得できません。API の接続を確認してください。
+      <button onClick={() => refresh(v => v + 1)}>再試行</button></p>}
+    <div className="layout">
+      <aside>
+        <div className="row"><h2>テーマ</h2><button disabled={!themes.items} onClick={() => edit('themes')}>＋ テーマ</button></div>
+        <nav aria-label="テーマで絞り込み">
+          <button aria-pressed={!selected} onClick={() => select(null)}>すべてのメモ</button>
+          {themes.items?.map(t => <button key={t.id} aria-pressed={selected === t.id} onClick={() => select(t.id)}>{t.name}</button>)}
+        </nav>
+        {themes.items?.length === 0 && <p>テーマは未登録です。</p>}
+        <div className="row"><h2>本棚</h2><button disabled={!books.items} onClick={() => edit('books')}>＋ 書籍</button></div>
+        {books.items?.length === 0 && <p>書籍は未登録です。</p>}
+        <ul>{books.items?.map(b => <li key={b.id}>{b.title}</li>)}</ul>
+      </aside>
+      <section>
+        <div className="row"><h2>{selected ? theme?.name || 'テーマ別メモ' : 'すべてのメモ'}</h2>
+          {notes.items && <small>{notes.items.length} 件</small>}</div>
+        {theme?.description && <p>{theme.description}</p>}
+        {!notes.items && !notes.failed && <p>読み込み中…</p>}
+        {notes.items?.length === 0 && <p className="empty">{selected ? 'このテーマのメモはまだありません。' : '最初のメモを書いて、読書の気づきを残しましょう。'}</p>}
+        {notes.items?.map(n => <article key={n.id}>
+          <small>{[n.book_title, n.location, n.created_at?.slice(0, 10)].filter(Boolean).join('　·　')}</small>
+          {n.title && <h3>{n.title}</h3>}
+          <p>{n.content}</p>
+        </article>)}
+      </section>
+    </div>
+    {editor && <Editor kind={editor} books={books.items} themes={themes.items} selected={selected}
+      onClose={() => edit(null)} onSaved={saved} />}
+  </main>
+}
