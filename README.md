@@ -403,6 +403,8 @@ Expected response:
 
 ## Roadmap
 
+See the [documentation index](docs/README.md), [prioritized backlog](docs/backlog.md) and [development roadmap](docs/roadmap.md). The checklists below describe the initial MVP. Use the [isolated review environment](docs/development.md) for trial entries.
+
 ### Backend v0.1
 
 Core functionality is operational.
