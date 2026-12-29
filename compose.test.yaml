@@ -1,0 +1,46 @@
+name: atlas-reading-test
+services:
+  mysql:
+    image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+    restart: "no"
+    cpus: 1.0
+    mem_limit: 768m
+    memswap_limit: 768m
+    ports:
+      - "127.0.0.1:13307:3306"
+    environment:
+      MYSQL_DATABASE: atlas_of_reading_test
+      MYSQL_USER: atlas_test
+      MYSQL_PASSWORD_FILE: /run/secrets/test_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/test_root_password
+      MYSQL_ROOT_HOST: localhost
+    secrets:
+      - test_password
+      - test_root_password
+    command:
+      - --innodb-buffer-pool-size=96M
+      - --max-connections=20
+      - --mysqlx=OFF
+      - --skip-log-bin
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--protocol=tcp", "--host=127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 6
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+volumes:
+  mysql_data:
+
+secrets:
+  test_password:
+    file: ./.env.mysql-test-app
+  test_root_password:
+    file: ./.env.mysql-test-root

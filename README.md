@@ -192,7 +192,7 @@ Database responsibilities are intentionally separated to reflect real-world oper
 * Separation of duties
 * Application users do not receive unnecessary DDL privileges
 
-FastAPI connects to MySQL using the `atlas_app` account.
+The original Windows database is preserved. FastAPI now supports only the isolated MySQL test instance and the in-memory review harness.
 
 ---
 
@@ -353,33 +353,21 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 3. Configure environment variables
+### 3. Choose a local environment
 
-Create:
-
-```text
-backend/.env
-```
-
-Example:
-
-```env
-DB_USER=atlas_app
-DB_PASSWORD=YOUR_PASSWORD
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_NAME=atlas_of_reading
-```
-
-Do not commit `.env` to Git.
+Follow [the local runbook](docs/development.md) to start the existing test container.
+FastAPI ignores legacy DB settings. Without an explicit test mode, database routes return 503.
 
 ### 4. Start FastAPI
 
-From the `backend` directory:
+From the `backend` directory in a dedicated PowerShell window:
 
 ```powershell
-uvicorn app.main:app --reload
+$env:ATLAS_ENV = 'mysql-test'
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
+
+Check `GET /health/db` for `mysql-test`. For a disposable SQLite review use `test_mvp.py` instead.
 
 ### 5. Open Swagger UI
 

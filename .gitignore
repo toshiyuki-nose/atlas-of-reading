@@ -12,6 +12,9 @@ __pycache__/
 .env.*
 !.env.example
 
+# Local encrypted test backups
+/.local/atlas-backups/
+
 # IDE
 .vscode/
 .idea/
