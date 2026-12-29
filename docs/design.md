@@ -13,6 +13,7 @@
 
 | FastAPI | GET | POST の入力と成功応答 |
 | --- | --- | --- |
+| /health/db | 接続確認後に status と environment（mysql-test または sqlite-review）を返す | 接続不可・未選択は503 |
 | /health | status が ok。DB 接続は別途確認 | なし |
 | /books | items に書籍一覧 | title 必須。200 で作成した書籍 |
 | /themes | items にテーマ一覧 | name 必須、description 任意。200 で作成したテーマ |
