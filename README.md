@@ -214,6 +214,8 @@ FastAPI connects to MySQL using the `atlas_app` account.
 
 ---
 
+Both note lists include a `themes` array on each item. Each theme has an `id` and a `name`. Untagged notes return `[]`. Filtering by a theme keeps all of the matching note's themes visible.
+
 ## Example: Create a Reading Note
 
 ### Request
@@ -421,7 +423,7 @@ Core functionality is operational.
 
 Remaining cleanup:
 
-* [ ] Include theme information in `GET /notes`
+* [x] Include theme information in `GET /notes` and `GET /themes/{theme_id}/notes`
 * [ ] Standardize API error responses
 * [ ] Add response models where appropriate
 * [x] Add isolated router tests

@@ -152,6 +152,15 @@ export default function ReadingDesk() {
           <small>{[n.book_title, n.location, n.created_at?.slice(0, 10)].filter(Boolean).join('　·　')}</small>
           {n.title && <h3>{n.title}</h3>}
           <p>{n.content}</p>
+          {n.themes.length ? (
+            <ul className="note-tags" aria-label="このメモのテーマ">
+              {n.themes.map(tag => (
+                <li key={tag.id} className={tag.id === selected ? 'selected' : undefined}>
+                  {tag.name}
+                </li>
+              ))}
+            </ul>
+          ) : <small className="untagged">未分類</small>}
         </article>)}
       </section>
     </div>

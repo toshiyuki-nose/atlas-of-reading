@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from fastapi import HTTPException
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -49,9 +49,52 @@ class ReadingTest(unittest.TestCase):
             book = books.create_book(BookCreate(title=title), db)
             note = notes.create_note(NoteCreate(book_id=book["id"], content=title, theme_ids=ids), db)
             self.assertEqual(len(note["themes"]), len(set(ids)))
-        self.assertEqual([n["book_title"] for n in themes.list_notes_by_theme(a, db)["items"]], ["B", "A"])
-        self.assertEqual(len(themes.list_notes_by_theme(b, db)["items"]), 1)
-        self.assertEqual(len(notes.list_notes(db)["items"]), 3)
+        tags = [{"id": a, "name": "学び"}, {"id": b, "name": "社会"}]
+        items = notes.list_notes(db)["items"]
+        self.assertEqual([n["book_title"] for n in items], ["C", "B", "A"])
+        self.assertEqual([n["themes"] for n in items], [[], tags[:1], tags])
+        filtered = themes.list_notes_by_theme(a, db)
+        self.assertEqual(filtered["theme"]["id"], a)
+        self.assertEqual(filtered["items"], items[1:])
+        self.assertEqual(themes.list_notes_by_theme(b, db)["items"], items[2:])
+
+    def test_empty_lists(self):
+        db = self.db
+        unused = themes.create_theme(ThemeCreate(name="未使用"), db)["id"]
+        self.assertEqual(notes.list_notes(db)["items"], [])
+        notes.create_note(NoteCreate(content="未分類"), db)
+        self.assertEqual(themes.list_notes_by_theme(unused, db)["items"], [])
+
+    def test_list_excludes_foreign_notes_and_themes(self):
+        db = self.db
+        db.execute(text("INSERT INTO themes (id, user_id, name) VALUES "
+                        "(1, 1, 'mine'), (2, 2, 'other')"))
+        db.execute(text("INSERT INTO notes (id, user_id, content) VALUES "
+                        "(1, 1, 'A'), (2, 2, 'B'), (3, 1, 'C')"))
+        db.execute(text("INSERT INTO note_themes VALUES (1, 1), (1, 2), (2, 1), (3, 2)"))
+        items = notes.list_notes(db)["items"]
+        self.assertEqual([(n["content"], n["themes"]) for n in items],
+                         [("C", []), ("A", [{"id": 1, "name": "mine"}])])
+        self.assertEqual(themes.list_notes_by_theme(1, db)["items"], items[1:])
+        with self.assertRaises(HTTPException) as caught:
+            themes.list_notes_by_theme(2, db)
+        self.assertEqual(caught.exception.status_code, 404)
+
+    def test_list_query_count_is_constant(self):
+        db = self.db
+        theme_id = themes.create_theme(ThemeCreate(name="A"), db)["id"]
+        statements = []
+        event.listen(db.get_bind(), "before_cursor_execute",
+                     lambda *args: statements.append(args[2]))
+        for count in (1, 20):
+            for _ in range(count):
+                notes.create_note(NoteCreate(content="text", theme_ids=[theme_id]), db)
+            statements.clear()
+            notes.list_notes(db)
+            self.assertEqual(len(statements), 1)
+            statements.clear()
+            themes.list_notes_by_theme(theme_id, db)
+            self.assertEqual(len(statements), 2)
 
     def test_foreign_references(self):
         db = self.db

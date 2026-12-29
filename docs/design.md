@@ -16,7 +16,9 @@
 | /health | status が ok。DB 接続は別途確認 | なし |
 | /books | items に書籍一覧 | title 必須。200 で作成した書籍 |
 | /themes | items にテーマ一覧 | name 必須、description 任意。200 で作成したテーマ |
-| /notes | items にメモと book_title | content 必須、book_id、location、title、theme_ids は任意。201 で themes 付きメモ |
-| /themes/{id}/notes | theme と items。対象外なら 404 | なし |
+| /notes | items にメモ、book_title、themes | content 必須、book_id、location、title、theme_ids は任意。201 で themes 付きメモ |
+| /themes/{id}/notes | theme と全所属テーマ付きの items。対象外なら 404 | なし |
 
-一覧のメモには themes が含まれない。画面はテーマ選択時に専用 API で読み直す。取得中、空、失敗を区別し、古い応答で選択結果を上書きしない。登録失敗時は入力を保持する。通信断では保存結果が不明なため自動再送しない。
+両方の一覧で各メモの themes は id と name の配列（名前順、同名はID順）。未分類は空配列で、画面では「未分類」と表示する。絞り込み時も他の所属テーマを残し、選択中のタグを濃い緑で表示する。タグは表示専用で、絞り込みはテーマ欄から行う。
+
+画面はテーマ選択時に専用 API で読み直す。取得中、空、失敗を区別し、古い応答で選択結果を上書きしない。登録失敗時は入力を保持する。通信断では保存結果が不明なため自動再送しない。

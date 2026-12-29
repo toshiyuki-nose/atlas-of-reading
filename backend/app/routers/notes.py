@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.deps import get_db
 from app.schemas.note import NoteCreate
+from app.services.note_list import fetch_notes
 
 router = APIRouter(prefix="/notes", tags=["notes"])
 
@@ -13,31 +14,7 @@ DEFAULT_USER_ID = 1
 
 @router.get("")
 def list_notes(db: Session = Depends(get_db)):
-    rows = db.execute(
-        text(
-            """
-            SELECT
-                n.id,
-                n.user_id,
-                n.book_id,
-                n.location,
-                n.title,
-                n.content,
-                n.created_at,
-                n.updated_at,
-                b.title AS book_title
-            FROM notes AS n
-            LEFT JOIN books AS b
-                ON b.id = n.book_id
-               AND b.user_id = n.user_id
-            WHERE n.user_id = :user_id
-            ORDER BY n.created_at DESC, n.id DESC
-            """
-        ),
-        {"user_id": DEFAULT_USER_ID},
-    ).mappings().all()
-
-    return {"items": [dict(row) for row in rows]}
+    return {"items": fetch_notes(db, DEFAULT_USER_ID)}
 
 
 @router.post("", status_code=201)
