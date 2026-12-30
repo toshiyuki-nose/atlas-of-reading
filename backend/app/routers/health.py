@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends
 
+from app.db import environment
 from app.deps import get_db
 
 router = APIRouter()
@@ -12,5 +13,4 @@ def health_check():
 
 @router.get("/health/db")
 def database_health(db=Depends(get_db)):
-    environment = "sqlite-review" if db.get_bind().dialect.name == "sqlite" else "mysql-test"
     return {"status": "ok", "environment": environment}

@@ -192,7 +192,7 @@ Database responsibilities are intentionally separated to reflect real-world oper
 * Separation of duties
 * Application users do not receive unnecessary DDL privileges
 
-The original Windows database is preserved. FastAPI now supports only the isolated MySQL test instance and the in-memory review harness.
+The original Windows database is preserved. FastAPI now supports isolated MySQL development and test instances and disposable SQLite review sessions. Production is disabled.
 
 ---
 
@@ -222,6 +222,7 @@ Both note lists include a `themes` array on each item. Each theme has an `id` an
 
 ```http
 POST /notes
+X-Atlas-Environment: mysql-test
 ```
 
 ```json
@@ -356,7 +357,7 @@ pip install -r requirements.txt
 ### 3. Choose a local environment
 
 Follow [the local runbook](docs/development.md) to start the existing test container.
-FastAPI ignores legacy DB settings. Without an explicit test mode, database routes return 503.
+FastAPI ignores legacy DB settings. Without an enabled environment, database routes return 503.
 
 ### 4. Start FastAPI
 
@@ -367,7 +368,7 @@ $env:ATLAS_ENV = 'mysql-test'
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Check `GET /health/db` for `mysql-test`. For a disposable SQLite review use `test_mvp.py` instead.
+Check `GET /health/db` for `mysql-test`. For development start the separate dev container and use `mysql-dev`. Supply the confirmed environment in the `X-Atlas-Environment` header on every POST. For a disposable SQLite review use `test_mvp.py` instead.
 
 ### 5. Open Swagger UI
 

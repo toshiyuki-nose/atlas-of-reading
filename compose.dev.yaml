@@ -1,0 +1,56 @@
+name: atlas-reading-dev
+services:
+  mysql:
+    image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+    restart: "no"
+    cpus: 1.0
+    mem_limit: 768m
+    memswap_limit: 768m
+    ports:
+      - "127.0.0.1:13308:3306"
+    environment:
+      MYSQL_DATABASE: atlas_of_reading_dev
+      MYSQL_USER: atlas_dev
+      MYSQL_PASSWORD_FILE: /run/secrets/dev_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/dev_root_password
+      MYSQL_ROOT_HOST: localhost
+    secrets:
+      - dev_password
+      - dev_root_password
+    command:
+      - --innodb-buffer-pool-size=96M
+      - --max-connections=20
+      - --collation-server=utf8mb4_general_ci
+      - --mysqlx=OFF
+      - --skip-log-bin
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/DDL/tables/users.sql:/docker-entrypoint-initdb.d/01-users.sql:ro
+      - ./database/DDL/tables/authors.sql:/docker-entrypoint-initdb.d/02-authors.sql:ro
+      - ./database/DDL/tables/books.sql:/docker-entrypoint-initdb.d/03-books.sql:ro
+      - ./database/DDL/tables/themes.sql:/docker-entrypoint-initdb.d/04-themes.sql:ro
+      - ./database/DDL/tables/notes.sql:/docker-entrypoint-initdb.d/05-notes.sql:ro
+      - ./database/DDL/tables/book_authors.sql:/docker-entrypoint-initdb.d/06-book_authors.sql:ro
+      - ./database/DDL/tables/book_themes.sql:/docker-entrypoint-initdb.d/07-book_themes.sql:ro
+      - ./database/DDL/tables/note_themes.sql:/docker-entrypoint-initdb.d/08-note_themes.sql:ro
+      - ./database/dev-user.sql:/docker-entrypoint-initdb.d/09-user.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--protocol=tcp", "--host=127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 6
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+volumes:
+  mysql_data:
+
+secrets:
+  dev_password:
+    file: ./.env.mysql-dev-app
+  dev_root_password:
+    file: ./.env.mysql-dev-root
