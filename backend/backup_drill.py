@@ -81,7 +81,7 @@ def protect(data, decrypt=False):
 def client(cid, args, data=b"", *, source=False):
     # Keep passwords out of argv, Docker metadata, stdout and the host filesystem.
     secret = "/run/secrets/test_password" if source else "/dev/shm/restore-key"
-    user = db.USER if source else RESTORE
+    user = db.TEST.user if source else RESTORE
     script = r"""
     set -eu
     umask 077
@@ -97,7 +97,7 @@ def client(cid, args, data=b"", *, source=False):
 
 
 def snapshot(cid, *, source):
-    name = db.DATABASE if source else RESTORE
+    name = db.TEST.database if source else RESTORE
     counts = list(map(int, client(cid, MYSQL + [name], CHECK.encode(), source=source).split()))
     require(counts[:5] == [8, 8, 0, 10, 0] and len(counts) == 13)
     dump = client(cid, DUMP + [name] + TABLES, source=source)
@@ -107,7 +107,7 @@ def snapshot(cid, *, source):
 
 def backup():
     local_only()
-    cid = db.test_hostname()
+    cid = db.container_hostname(db.TEST)
     require(db.docker("inspect", "--format", "{{.Image}}", cid) == IMAGE)
     with db.make_engine("mysql-test").connect() as conn:
         require(conn.exec_driver_sql("SELECT @@hostname").scalar() == cid)

@@ -61,3 +61,8 @@ footer { justify-content: flex-end }
   nav, aside ul { max-height: 165px; overflow: auto }
   .pair { grid-template-columns: 1fr }
 }
+
+.environment { display: flex; align-items: baseline; gap: 10px; font-size: 14px; margin-bottom: 14px }
+.environment strong { padding: 2px 10px; border-radius: 5px; white-space: nowrap; color: white; background: #20584b }
+.environment[data-mode="mysql-test"] strong { background: #815023 }
+.environment[data-mode="mysql-dev"] strong { background: #37567c }

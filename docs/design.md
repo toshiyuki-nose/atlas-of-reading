@@ -13,12 +13,14 @@
 
 | FastAPI | GET | POST の入力と成功応答 |
 | --- | --- | --- |
-| /health/db | 接続確認後に status と environment（mysql-test または sqlite-review）を返す | 接続不可・未選択は503 |
+| /health/db | 接続確認後に status と environment（mysql-dev、mysql-test、sqlite-review）を返す | 接続不可・未選択は503 |
 | /health | status が ok。DB 接続は別途確認 | なし |
 | /books | items に書籍一覧 | title 必須。200 で作成した書籍 |
 | /themes | items にテーマ一覧 | name 必須、description 任意。200 で作成したテーマ |
 | /notes | items にメモ、book_title、themes | content 必須、book_id、location、title、theme_ids は任意。201 で themes 付きメモ |
 | /themes/{id}/notes | theme と全所属テーマ付きの items。対象外なら 404 | なし |
+
+React は起動時に /health/db で環境を確認し、一覧と登録フォームに保存期間を表示する。全POSTは確認済みの環境名を X-Atlas-Environment ヘッダーに指定する。POSTで未指定、またはGET・POSTで指定値が起動環境と異なるときは412。環境が無効なら503。ヘッダーは誤操作防止用で、認証機能はない。
 
 両方の一覧で各メモの themes は id と name の配列（名前順、同名はID順）。未分類は空配列で、画面では「未分類」と表示する。絞り込み時も他の所属テーマを残し、選択中のタグを濃い緑で表示する。タグは表示専用で、絞り込みはテーマ欄から行う。
 

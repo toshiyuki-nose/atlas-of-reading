@@ -1,38 +1,19 @@
 """Isolated router tests. Run from backend with python -m unittest test_mvp."""
 import os
 import unittest
-from unittest.mock import patch
 
 from fastapi import HTTPException
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import event, text
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
 
-with patch.dict(os.environ, DB_USER="test", DB_PASSWORD="test", DB_NAME="test",
-                DB_HOST="127.0.0.1", DB_PORT="1", PYTHON_DOTENV_DISABLED="1"):
-    from app.deps import get_db
-    from app.main import app
-    from app.routers import books, notes, themes
-    from app.schemas.book import BookCreate
-    from app.schemas.note import NoteCreate
-    from app.schemas.theme import ThemeCreate
+if __name__ == "__main__":
+    os.environ["ATLAS_ENV"] = "sqlite-review"
 
-
-def memory_db():
-    engine = create_engine("sqlite://", poolclass=StaticPool,
-                           connect_args={"check_same_thread": False})
-    with engine.begin() as conn:
-        for statement in (
-            "CREATE TABLE books (id INTEGER PRIMARY KEY, user_id, title, subtitle, "
-            "isbn, language, published_year, category, created_at, updated_at)",
-            "CREATE TABLE themes (id INTEGER PRIMARY KEY, user_id, name, description, "
-            "color, created_at, UNIQUE(user_id, name))",
-            "CREATE TABLE notes (id INTEGER PRIMARY KEY, user_id, book_id, location, "
-            "title, content, created_at, updated_at)",
-            "CREATE TABLE note_themes (note_id, theme_id, PRIMARY KEY(note_id, theme_id))",
-        ):
-            conn.execute(text(statement))
-    return engine
+from app.review import memory_db
+from app.routers import books, notes, themes
+from app.schemas.book import BookCreate
+from app.schemas.note import NoteCreate
+from app.schemas.theme import ThemeCreate
 
 
 class ReadingTest(unittest.TestCase):
@@ -128,11 +109,4 @@ class ReadingTest(unittest.TestCase):
 if __name__ == "__main__":
     import uvicorn
 
-    demo = memory_db()
-
-    def demo_session():
-        with Session(demo) as db:
-            yield db
-
-    app.dependency_overrides[get_db] = demo_session
-    uvicorn.run(app, host="127.0.0.1", port=8000, access_log=False)
+    uvicorn.run("app.main:app", host="127.0.0.1", port=8000, access_log=False)

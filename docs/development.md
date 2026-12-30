@@ -2,6 +2,52 @@
 
 Windows PowerShell でリポジトリ直下から実行する。既存の backend/.venv と frontend/node_modules を使用する。初回のみ README の Python セットアップと frontend での `npm.cmd ci` が必要。
 
+## 環境を選ぶ
+
+| 用途 | ATLAS_ENV | 保存先 | 停止後 |
+| --- | --- | --- | --- |
+| 開発 | mysql-dev | atlas-reading-dev の専用MySQL、127.0.0.1:13308 | 開発ボリュームに保持 |
+| テスト | mysql-test | atlas-reading-test の専用MySQL、127.0.0.1:13307 | テストボリュームに保持 |
+| レビュー | sqlite-review | APIプロセス内のSQLite | 消去 |
+| 実利用 | 使用不可 | 未構築。production も拒否 | 対象外 |
+
+すべて架空データ専用。APIと画面はそれぞれ1つだけ起動し、切り替え時は旧APIと旧コンテナを止める。8000・5173番が使用中なら既存プロセスを止めず中断する。切り替え後は画面を再読み込みし、環境名を確認する。画面を開いたまま別の環境に切り替えると、古い画面の登録は412になる。APIを直接使う場合も、POSTの X-Atlas-Environment に確認済みの環境名を指定する。
+
+## 開発用MySQLの再開
+
+Docker Desktop 起動後、desktop-linux がローカルを指し、13308番が空き、対象が atlas-reading-dev-mysql-1 だけであることを確認する。既存のテスト用とはファイルとプロジェクト名を必ずセットで区別する。
+
+```powershell
+docker --context desktop-linux compose -f compose.dev.yaml -p atlas-reading-dev ps -a
+docker --context desktop-linux compose -f compose.dev.yaml -p atlas-reading-dev start mysql
+docker --context desktop-linux compose -f compose.dev.yaml -p atlas-reading-dev ps
+```
+
+healthy を確認したら専用ターミナルで起動する。画面の起動はレビュー手順のターミナル2と共通。
+
+```powershell
+Set-Location backend
+$env:ATLAS_ENV = 'mysql-dev'
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+終了は Ctrl+C でAPIと画面を止め、リポジトリ直下で次を実行する。
+
+```powershell
+docker --context desktop-linux compose -f compose.dev.yaml -p atlas-reading-dev stop -t 45 mysql
+```
+
+### 開発用の初回だけ
+
+このPCでは作成済み。別の新規環境でのみ、同名プロジェクト・ボリュームがないことを確認し、下記テスト用の秘密ファイル生成手順の2つのファイル名を `.env.mysql-dev-app` と `.env.mysql-dev-root` に置き換えて新規生成する。テスト用の値を流用しない。その後、次を実行する。
+
+```powershell
+docker --context desktop-linux compose -f compose.dev.yaml -p atlas-reading-dev config --quiet
+docker --context desktop-linux compose -f compose.dev.yaml -p atlas-reading-dev up -d --no-deps --no-recreate --wait mysql
+```
+
+空の開発ボリュームの初回のみ、読み取り専用マウントのDDLと架空ユーザーを投入する。Windows版やテスト用データのコピーは不要。既存ボリュームへのDDL反映や再初期化は行わない。
+
 ## レビュー用の隔離環境
 
 ターミナル 1 で次を実行する。
@@ -29,9 +75,9 @@ npm.cmd run dev
 
 通常APIは backend/.env を読み込まない。ATLAS_ENV が未設定・未知の場合や専用DBの照合に失敗した場合、DBを使うAPIは503を返す。Windows版への自動切替はない。/health はプロセスの応答だけを確認する。SQLiteレビューの /health/db は sqlite-review を返す。
 
-## ENV-001 専用MySQLの再起動（PowerShell 7、リポジトリ直下）
+## ENV-001 テスト用MySQLの再起動（PowerShell 7、リポジトリ直下）
 
-現在のPCには停止済みのテストコンテナが1件ある。Docker Desktopの起動が他の作業に影響しないことを確認し、desktop-linux がローカルを指すこと、13307 が未使用であることを確認する。
+現在のPCには停止済みのテストコンテナと開発コンテナが各1件ある。Docker Desktopの起動が他の作業に影響しないことを確認し、desktop-linux がローカルを指すこと、13307 が未使用であることを確認する。
 
 ```powershell
 docker desktop start
@@ -62,7 +108,7 @@ docker --context desktop-linux compose -f compose.test.yaml -p atlas-reading-tes
 
 停止しても専用ボリュームの内容は残る。Docker全体の停止は自分で起動し他の利用がない場合に限る。撤去時は対象のラベルとデータの要否を確認し、共有イメージ、全体の prune、他プロジェクトのリソースには触れない。
 
-### 新規環境のみ
+### テスト用の初回だけ
 
 以下は空のDBを作成するまでの手順で、テーブルとサンプルの自動投入は含まない。既存の同名プロジェクト、ボリューム、秘密ファイルがない端末用。既存ボリュームのパスワードはファイル再作成では変わらない。ローカルの秘密ファイルは平文なのでアクセスを限定し、共有・コミットしない。
 

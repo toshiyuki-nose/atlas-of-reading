@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import './desk.css'
 
-async function request(path, data, signal) {
+const environments = {
+  'mysql-dev': ['開発', '専用の開発DBに保存されます'],
+  'mysql-test': ['テスト', '停止後も残ります。ボリュームを削除すると消えます'],
+  'sqlite-review': ['レビュー', 'APIを停止すると入力内容は消えます'],
+}
+
+async function request(path, environment, data, signal) {
   const response = await fetch('/api/' + path, {
     signal,
+    cache: 'no-store',
+    headers: {
+      ...environment && { 'X-Atlas-Environment': environment },
+      ...data && { 'Content-Type': 'application/json' },
+    },
     ...data && {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     },
   })
@@ -18,25 +28,25 @@ async function request(path, data, signal) {
   return response.json()
 }
 
-function useList(path, revision) {
+function useList(path, revision, environment) {
   const [result, setResult] = useState({})
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    request(path, null, signal).then(({ items }) => {
+    request(path, environment, null, signal).then(({ items }) => {
       if (!Array.isArray(items)) throw new Error('Invalid response')
       if (!signal.aborted) setResult({ path, revision, items })
     }).catch(() => {
       if (!signal.aborted) setResult({ path, revision, failed: true })
     })
     return () => controller.abort()
-  }, [path, revision])
+  }, [path, revision, environment])
   return result.path === path && result.revision === revision ? result : {}
 }
 
 const labels = { notes: 'メモ', books: '書籍', themes: 'テーマ' }
 
-function Editor({ kind, books, themes, selected, onClose, onSaved }) {
+function Editor({ environment, kind, books, themes, selected, onClose, onSaved }) {
   const dialog = useRef(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -59,11 +69,12 @@ function Editor({ kind, books, themes, selected, onClose, onSaved }) {
     if (!data[required[kind]]) return setError('必須項目に空白以外の文字を入力してください。')
     setSaving(true)
     try {
-      await request(kind, data)
+      await request(kind, environment, data)
       onSaved(kind)
     } catch (e) {
       setSaving(false)
       setError({
+        412: '接続環境が変わったため保存しませんでした。画面を再読み込みしてください。',
         409: 'データが競合しました。同じ名前が登録されていないか確認してください。',
         422: '入力内容を確認してください。',
         404: '指定した書籍またはテーマが見つかりません。',
@@ -74,6 +85,7 @@ function Editor({ kind, books, themes, selected, onClose, onSaved }) {
   return <dialog ref={dialog} aria-labelledby="editor-title" onCancel={e => saving ? e.preventDefault() : onClose()}>
     <form onSubmit={submit}>
       <h2 id="editor-title">{labels[kind]}を追加</h2>
+      <small>{environments[environment].join(' · ')}</small>
       {kind === 'books' && <label>書名（必須）<input name="title" maxLength={300} required /></label>}
       {kind === 'themes' && <>
         <label>テーマ名（必須）<input name="name" maxLength={200} required /></label>
@@ -105,13 +117,37 @@ function Editor({ kind, books, themes, selected, onClose, onSaved }) {
 }
 
 export default function ReadingDesk() {
+  const [environment, setEnvironment] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    request('health/db', null, null, signal).then(result => {
+      if (result.status !== 'ok' || typeof result.environment !== 'string'
+          || !Object.hasOwn(environments, result.environment)) throw new Error('Unknown environment')
+      if (!signal.aborted) setEnvironment(result.environment)
+    }).catch(() => {
+      if (!signal.aborted) setEnvironment(false)
+    })
+    return () => controller.abort()
+  }, [])
+  if (environment === null) return <main role="status">接続環境を確認しています…</main>
+  if (!environment) return <main>
+    <h1>Atlas of Reading</h1>
+    <p role="alert">接続環境を確認できないため、閲覧と保存を停止しました。</p>
+    <button onClick={() => window.location.reload()}>再読み込み</button>
+  </main>
+  return <Desk environment={environment} />
+}
+
+function Desk({ environment }) {
+  const [label, retention] = environments[environment]
   const [selected, select] = useState(null)
   const [editor, edit] = useState(null)
   const [revision, refresh] = useState(0)
   const [message, notify] = useState('')
-  const themes = useList('themes', revision)
-  const books = useList('books', revision)
-  const notes = useList(selected ? 'themes/' + selected + '/notes' : 'notes', revision)
+  const themes = useList('themes', revision, environment)
+  const books = useList('books', revision, environment)
+  const notes = useList(selected ? 'themes/' + selected + '/notes' : 'notes', revision, environment)
   const theme = themes.items?.find(t => t.id === selected)
   const failed = themes.failed || books.failed || notes.failed
 
@@ -127,8 +163,11 @@ export default function ReadingDesk() {
       <div><h1>Atlas of Reading</h1><p>Reading as a way to map the world.</p></div>
       <button className="primary" disabled={!books.items || !themes.items} onClick={() => edit('notes')}>＋ メモを書く</button>
     </header>
+    <div className="environment" data-mode={environment}>
+      <strong>{label}</strong><span>{retention}。架空データ専用です。</span>
+    </div>
     <div role="status">{message}</div>
-    {failed && <p role="alert">一部の一覧を取得できません。API の接続を確認してください。
+    {failed && <p role="alert">一覧を取得できません。接続環境を切り替えた場合は画面を再読み込みしてください。
       <button onClick={() => refresh(v => v + 1)}>再試行</button></p>}
     <div className="layout">
       <aside>
@@ -164,7 +203,7 @@ export default function ReadingDesk() {
         </article>)}
       </section>
     </div>
-    {editor && <Editor kind={editor} books={books.items} themes={themes.items} selected={selected}
+    {editor && <Editor environment={environment} kind={editor} books={books.items} themes={themes.items} selected={selected}
       onClose={() => edit(null)} onSaved={saved} />}
   </main>
 }
