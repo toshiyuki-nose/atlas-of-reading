@@ -192,7 +192,7 @@ Database responsibilities are intentionally separated to reflect real-world oper
 * Separation of duties
 * Application users do not receive unnecessary DDL privileges
 
-The original Windows database is preserved. FastAPI now supports isolated MySQL development and test instances and disposable SQLite review sessions. Production is disabled.
+The legacy Windows database and its three local Atlas accounts were retired after backup and recovery checks. The encrypted backup is retained. FastAPI now supports isolated MySQL development and test instances and disposable SQLite review sessions. Production is disabled.
 
 ---
 
