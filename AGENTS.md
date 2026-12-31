@@ -20,6 +20,8 @@
 
 ## 実装と検証
 
+- Phase 2 以降、MySQL に関わる設計・実装・レビューでは [MySQL Engineering Policy](docs/architecture.md#mysql-engineering-policy) を参照し、今回の変更に必要な観点だけを適用する。
+
 - 既存の FastAPI、SQLAlchemy、MySQL、React、Vite を維持する。SQL は値をバインドし、関連先も user_id の範囲を検査する。メモとテーマの登録は同じトランザクションで行う。
 - backend/.venv と frontend のローカル依存を使う。手順は docs/development.md を参照。API 変更時は契約とテスト、画面変更時は lint、build、主要操作を確認する。
 - 最後に `git diff --check` と未追跡ファイルを確認し、変更点、テスト結果、未確認事項を日本語で報告する。
