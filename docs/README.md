@@ -12,6 +12,7 @@
 | 現在動いている機能と起動方法 | [現行設計](design.md)・[隔離レビュー手順](development.md) |
 | 将来の設計と移行 | [アーキテクチャ](architecture.md)・[概念モデル](data-model.md) |
 | 作業権限、秘密、復元 | [開発ガイド](../AGENTS.md)・[保護方針](security.md) |
+| 旧DBの保全と削除判断 | [Windows版MySQLの棚卸し](decisions/0002-windows-mysql-inventory.md) |
 | 選定理由と学習 | [環境分離の判断記録](decisions/0001-environments.md)・[Phase 2.1 学習メモ](learning/phase-2-1.md) |
 
 要望の変更は要件、進捗はバックログと計画、採用理由は decisions、検証で得た知見は learning に記録する。実装が変わった時点で現行設計・起動手順を更新する。
