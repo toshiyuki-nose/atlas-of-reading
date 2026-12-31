@@ -169,3 +169,13 @@ $file = Read-Host '保存した .dpapi ファイル名のみ'
 ```powershell
 docker --context desktop-linux compose -f compose.test.yaml -p atlas-reading-test stop mysql
 ```
+
+## QA-001 GitHub Actions
+
+[QA ワークフロー](../.github/workflows/qa.yml)は main 宛てのPRの作成・再オープン・更新と main への push で動く。PR作成前の作業ブランチへの push だけでは起動しない。PR更新時には同じPRの古い実行を取り消す。
+
+Windows 2025、Python 3.12、Node.js 24 を使う。requirements.txt と package-lock.json から依存を導入し、通常モードの一括検証を実行する。MySQL統合4件はローカル専用。Docker、接続設定、実データ、追加のシークレットは不要。リポジトリの読み取りだけを許可し、チェックアウト時の認証情報を残さない。公式ActionsはリリースのコミットIDに固定した。
+
+1. PR の Checks で QA のジョブを開く。依存導入、バックエンドテスト、lint、ビルドの成功を確認する。
+2. 失敗した場合は最初に失敗したステップを確認し、ローカルの通常モードで再現する。設定を変更する場合は actionlint で構文も確認する。
+3. マージ後、Actions の QA で main の対象コミットの成功を確認する。ブランチ保護や必須チェックの設定変更は含まない。
